@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>3D幾何堆疊教學演示</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a1a1a; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; }
+        #info { position: absolute; top: 20px; width: 100%; text-align: center; color: white; pointer-events: none; }
+        .controls { position: absolute; bottom: 40px; width: 100%; text-align: center; }
+        button { 
+            padding: 12px 25px; font-size: 18px; cursor: pointer; 
+            background: #2196F3; color: white; border: none; border-radius: 8px; margin: 0 10px;
+            transition: 0.3s;
+        }
+        button:hover { background: #1976D2; transform: scale(1.05); }
+        .step-desc { font-size: 1.4em; color: #ffeb3b; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="info">
+    <h2>幾何維度演變：從點到體</h2>
+    <div id="status" class="step-desc">準備開始：點 (0維)</div>
+</div>
+
+<div class="controls">
+    <button onclick="nextStep()">進行下一步演變</button>
+    <button onclick="reset()">重新演示</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+<script>
+    let scene, camera, renderer, step = 0;
+    let point, line, plane;
+    let stackGroup = new THREE.Group(); // 用於存放堆疊的面片
+
+    function init() {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        const light = new THREE.DirectionalLight(0xffffff, 1);
+        light.position.set(5, 10, 7.5);
+        scene.add(light);
+        scene.add(new THREE.AmbientLight(0x404040));
+
+        camera.position.set(6, 6, 10);
+        camera.lookAt(0, 1.5, 0);
+        scene.add(stackGroup);
+
+        // 輔助網格（類似影片背景）
+        const gridHelper = new THREE.GridHelper(10, 10, 0x444444, 0x222222);
+        scene.add(gridHelper);
+
+        createPoint();
+        animate();
+    }
+
+    function createPoint() {
+        const geometry = new THREE.SphereGeometry(0.15, 32, 32);
+        const material = new THREE.MeshBasicMaterial({ color: 0xff4444 });
+        point = new THREE.Mesh(geometry, material);
+        scene.add(point);
+    }
+
+    function nextStep() {
+        step++;
+        const status = document.getElementById('status');
+
+        if (step === 1) {
+            // 線：點的平移
+            status.innerText = "1維：點動成「線」";
+            const geometry = new THREE.BoxGeometry(4, 0.1, 0.1);
+            const material = new THREE.MeshLambertMaterial({ color: 0x4CAF50 });
+            line = new THREE.Mesh(geometry, material);
+            line.position.x = 2;
+            line.scale.x = 0.01;
+            scene.add(line);
+            new TWEEN.Tween(line.scale).to({ x: 1 }, 1000).start();
+        } 
+        else if (step === 2) {
+            // 面：線的平移
+            status.innerText = "2維：線動成「面」";
+            const geometry = new THREE.PlaneGeometry(4, 3);
+            const material = new THREE.MeshLambertMaterial({ color: 0x2196F3, side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
+            plane = new THREE.Mesh(geometry, material);
+            plane.rotation.x = -Math.PI / 2;
+            plane.position.set(2, 0, 1.5);
+            plane.scale.y = 0.01;
+            scene.add(plane);
+            new TWEEN.Tween(plane.scale).to({ y: 1 }, 1000).start();
+        } 
+        else if (step === 3) {
+            // 體：面的堆疊 (參考影片效果)
+            status.innerText = "3維：面「堆疊」成體 (長度×寬度×高度)";
+            const layerCount = 20; // 堆疊的層數
+            const targetHeight = 3;
+            
+            for (let i = 0; i <= layerCount; i++) {
+                setTimeout(() => {
+                    const layerGeo = new THREE.BoxGeometry(4, 0.05, 3);
+                    const layerMat = new THREE.MeshLambertMaterial({ 
+                        color: 0xFFA726, 
+                        transparent: true, 
+                        opacity: 0.7,
+                        edgeColor: 0xffffff
+                    });
+                    const layer = new THREE.Mesh(layerGeo, layerMat);
+                    
+                    // 初始位置在底部面片處
+                    layer.position.set(2, 0, 1.5);
+                    stackGroup.add(layer);
+
+                    // 動畫向上升起並停在對應高度
+                    new TWEEN.Tween(layer.position)
+                        .to({ y: (i / layerCount) * targetHeight }, 500)
+                        .easing(TWEEN.Easing.Quadratic.Out)
+                        .start();
+                }, i * 100); // 每隔 0.1 秒疊一層
+            }
+        }
+    }
+
+    function reset() { location.reload(); }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        TWEEN.update();
+        renderer.render(scene, camera);
+    }
+
+    init();
+</script>
+</body>
+</html>
